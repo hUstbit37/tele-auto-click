@@ -84,6 +84,72 @@ Exit code is `1` when any target fails, so Task Scheduler retries can kick in.
 Run `run_checkin.bat` from Task Scheduler once a day (output goes to
 `checkin.log`).
 
+## Running on a Linux VPS (cron)
+
+Requires Python 3.11+ (Ubuntu 24.04 or Debian 12; the default Python 3.10 on
+Ubuntu 22.04 is too old). Use a regular user with sudo, not root.
+
+1. Install:
+
+   ```bash
+   sudo apt update && sudo apt install -y git python3-venv cron
+   cd ~
+   git clone https://github.com/hUstbit37/tele-auto-click.git
+   cd tele-auto-click
+   python3 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   ```
+
+   Chromium is only needed if a `webapp` target is enabled (see below).
+
+2. Copy `.env` and, to keep current cooldowns, `state.json` from the old machine:
+
+   ```bash
+   scp .env state.json USER@VPS_IP:~/tele-auto-click/
+   ```
+
+   Do not copy `telegram_session.session`: using one session from two IPs can
+   make Telegram revoke it. The file grants full access to the account, so never
+   share or commit it.
+
+3. Log in once (interactive: login code, plus the 2FA password if set):
+
+   ```bash
+   .venv/bin/python list_chats.py
+   chmod 600 .env telegram_session.session
+   .venv/bin/python daily_checkin.py --dry-run
+   ```
+
+4. Set the timezone, then open the crontab as the same user (no `sudo`):
+
+   ```bash
+   sudo timedatectl set-timezone Asia/Ho_Chi_Minh
+   sudo systemctl restart cron
+   crontab -e
+   ```
+
+   Add:
+
+   ```cron
+   31,41,51 10 * * * /bin/bash $HOME/tele-auto-click/run_checkin.sh
+   ```
+
+   The 10:41 and 10:51 runs are retries: targets that already succeeded are
+   skipped by their cooldown. Cron does not catch up on runs missed while the VPS
+   is off; add later hours (e.g. `31 10,14,20 * * *`) to cover that.
+
+5. Verify:
+
+   ```bash
+   bash ~/tele-auto-click/run_checkin.sh
+   tail -n 20 ~/tele-auto-click/checkin.log
+   ```
+
+Once the VPS works, disable the schedule on the old machine. On Windows:
+`Disable-ScheduledTask -TaskName "Telegram Daily Checkin"`.
+
+To update: `git pull && .venv/bin/pip install -r requirements.txt`.
+
 ## Headless Mini App check-in (sabubu-lex)
 
 `sabubu-lex` uses `action = "webapp"`. It sends `/checkin`, finds the
