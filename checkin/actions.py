@@ -36,6 +36,7 @@ def build_action(name: str, options: dict) -> "Action":
 class Result:
     ok: bool
     detail: str
+    skipped: bool = False
 
 
 def _normalize(text: str) -> str:
@@ -147,3 +148,29 @@ class CommandAction(Action):
             except asyncio.TimeoutError:
                 reply = ""
         return self.judge(f"sent '{self.command}'", reply)
+
+
+@register("webapp")
+class WebAppAction(CommandAction):
+    """Open a Telegram-authorized Mini App in a normal headless browser."""
+
+    def __init__(self, options: dict):
+        options = dict(options)
+        self.keywords = [
+            _normalize(k).casefold() for k in _pop_required(options, "keywords")
+        ]
+        self.browser_timeout = float(options.pop("browser_timeout", 120))
+        self.headless = options.pop("headless", True)
+        if not self.keywords or not all(self.keywords):
+            raise ValueError("keywords must contain non-empty strings")
+        if self.browser_timeout <= 0 or not isinstance(self.headless, bool):
+            raise ValueError("browser_timeout must be positive; headless must be boolean")
+        super().__init__(options)
+        if self.success is None:
+            raise ValueError("webapp requires success_pattern")
+
+    async def run(self, client, entity) -> Result:
+        # Lazy import keeps other targets usable without the browser dependency.
+        from .webapp import run_webapp
+
+        return await run_webapp(self, client, entity)

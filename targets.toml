@@ -3,7 +3,7 @@
 # Common keys:
 #   name            unique id, used in logs, state.json and --only
 #   chat            numeric chat id (see list_chats.py), @username or display name
-#   action          "button" | "command"  (see checkin/actions.py)
+#   action          "button" | "command" | "webapp" (see checkin/actions.py)
 #   cooldown_hours  minimum hours between successful check-ins (default 20)
 #   max_wait_minutes if the cooldown ends within this many minutes, wait for it
 #                   instead of skipping the run (default 0). Use for rolling
@@ -25,9 +25,13 @@ cooldown_hours = 20
 
 [[targets]]
 name = "sabubu-lex"
+enabled = false
 chat = "@sabubu_lex_bot"
-action = "command"
+action = "webapp"
 command = "/checkin"
+keywords = ["điểm danh"]
+headless = true
+browser_timeout = 120
 cooldown_hours = 24
 max_wait_minutes = 30
 success_pattern = "điểm danh thành công|check-?in success"

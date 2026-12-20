@@ -83,3 +83,45 @@ Exit code is `1` when any target fails, so Task Scheduler retries can kick in.
 
 Run `run_checkin.bat` from Task Scheduler once a day (output goes to
 `checkin.log`).
+
+## Headless Mini App check-in (sabubu-lex)
+
+`sabubu-lex` uses `action = "webapp"`. It sends `/checkin`, finds the
+Mini App button in the bot reply, requests a signed launch URL through the
+existing Telethon session, and opens it in headless Chromium. No separate
+Telegram Web login is required. Install the browser using the same Python
+environment and OS user that will run the scheduled job:
+
+```bash
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+python daily_checkin.py --only sabubu-lex --force
+```
+
+On Linux VPS, use `python -m playwright install --with-deps chromium` to
+install the required system libraries as well (may require sudo). Headless
+mode does not require a desktop or display server. The existing Telethon
+session must already be authorized; first-time Telegram login is interactive.
+
+Options in `targets.toml`: `headless = true`, `browser_timeout = 120`
+(seconds after page load), and `keywords = ["điểm danh"]` to select the button.
+Set `headless = false` on a machine with a display to inspect the flow.
+The signed launch URL is never logged or persisted by this action.
+
+This runs the normal verification page; it does not bypass or solve challenges.
+Some Mini Apps require the Telegram client's native bridge and may not work
+in a standalone browser. A headless browser may also be challenged or rejected.
+Only a new bot message (or an edited reply to this run) matching
+`success_pattern` counts as success. Cloudflare's `Success` indicator does not.
+If the app only confirms inside its UI, this conservative implementation times
+out until a reliable app-specific confirmation is implemented. On failure the
+cooldown stays unchanged and the process exits with code 1; avoid rapid retries.
+The bot's `Điểm danh sau ...` cooldown button is reported as `skip`, with exit
+code 0 if no other targets fail. It does not record a new successful check-in.
+`--force` bypasses only the local cooldown, never the bot's own cooldown.
+
+For read-only button diagnostics, run `python inspect_checkin.py`. This prints
+recent button types and URL hosts/query key names, without sending messages or
+printing signed URLs.
+
+Run offline checks with `python -m unittest discover -s tests`.

@@ -81,7 +81,9 @@ async def run(targets: list[Target], *, force: bool = False, dry_run: bool = Fal
                 log.error("[%s] FAILED: %s: %s", target.name, type(e).__name__, e)
                 continue
 
-            if result.ok:
+            if result.skipped:
+                log.info("[%s] skip: %s", target.name, result.detail)
+            elif result.ok:
                 state.mark_success(target.name, datetime.now(timezone.utc))
                 log.info("[%s] OK: %s", target.name, result.detail)
             else:
